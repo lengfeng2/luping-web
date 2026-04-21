@@ -147,55 +147,43 @@ function startRecording() {
     const tab = tabs[0];
     recordingState.tabId = tab.id;
     
-    chrome.tabCapture.getMediaStreamId({
-      targetTabId: tab.id
-    }, function(streamId) {
+    chrome.tabCapture.capture({
+      audio: true,
+      video: true,
+      videoConstraints: {
+        mandatory: {
+          maxWidth: 1920,
+          maxHeight: 1080,
+          maxFrameRate: 30
+        }
+      }
+    }, function(stream) {
       if (chrome.runtime.lastError) {
         showError('获取媒体流失败: ' + chrome.runtime.lastError.message);
         return;
       }
       
-      startRecordingWithStreamId(streamId);
-    });
-  });
-}
-
-function startRecordingWithStreamId(streamId) {
-  const constraints = {
-    video: {
-      mandatory: {
-        chromeMediaSource: 'tab',
-        chromeMediaSourceId: streamId
+      if (!stream) {
+        showError('无法获取媒体流，请确保已授予录屏权限');
+        return;
       }
-    },
-    audio: {
-      mandatory: {
-        chromeMediaSource: 'tab',
-        chromeMediaSourceId: streamId
-      }
-    }
-  };
-  
-  navigator.mediaDevices.getUserMedia(constraints)
-    .then(function(stream) {
+      
       recordingState.mediaStream = stream;
+      recordingState.recordedChunks = [];
+      
       initializeMediaRecorder(stream);
       
       recordingState.isRecording = true;
       recordingState.isPaused = false;
       recordingState.startTime = Date.now();
       recordingState.totalPausedTime = 0;
-      recordingState.recordedChunks = [];
       
       updateUIForRecording();
       startTranslation();
       
       document.getElementById('translationPanel').classList.add('visible');
-    })
-    .catch(function(error) {
-      console.error('获取媒体流失败:', error);
-      showError('获取媒体流失败: ' + error.message);
     });
+  });
 }
 
 function initializeMediaRecorder(stream) {
@@ -216,7 +204,12 @@ function initializeMediaRecorder(stream) {
   
   const options = selectedMimeType ? { mimeType: selectedMimeType } : {};
   
-  recordingState.mediaRecorder = new MediaRecorder(stream, options);
+  try {
+    recordingState.mediaRecorder = new MediaRecorder(stream, options);
+  } catch (e) {
+    console.error('MediaRecorder创建失败:', e);
+    recordingState.mediaRecorder = new MediaRecorder(stream);
+  }
   
   recordingState.mediaRecorder.ondataavailable = function(event) {
     if (event.data && event.data.size > 0) {
@@ -226,7 +219,7 @@ function initializeMediaRecorder(stream) {
   
   recordingState.mediaRecorder.onerror = function(event) {
     console.error('MediaRecorder错误:', event);
-    showError('录制错误');
+    showError('录制过程中发生错误');
   };
   
   recordingState.mediaRecorder.start(1000);

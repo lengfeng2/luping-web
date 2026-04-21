@@ -118,9 +118,12 @@ function saveSettings() {
     if (chrome.runtime.lastError) {
       showMessage('error', '保存失败: ' + chrome.runtime.lastError.message);
     } else {
-      chrome.runtime.sendMessage({ action: 'updateSettings' }, function() {
-        showMessage('success', '配置已保存成功！');
-      });
+      try {
+        chrome.runtime.sendMessage({ action: 'updateSettings' });
+      } catch (e) {
+        console.log('通知background失败:', e);
+      }
+      showMessage('success', '配置已保存成功！');
     }
   });
 }
@@ -142,9 +145,12 @@ function resetSettings() {
         document.getElementById('openaiModel').value = 'gpt-3.5-turbo';
         document.getElementById('openaiBaseUrl').value = '';
         
-        chrome.runtime.sendMessage({ action: 'updateSettings' }, function() {
-          showMessage('success', '设置已重置为默认值！');
-        });
+        try {
+          chrome.runtime.sendMessage({ action: 'updateSettings' });
+        } catch (e) {
+          console.log('通知background失败:', e);
+        }
+        showMessage('success', '设置已重置为默认值！');
       }
     });
   }
