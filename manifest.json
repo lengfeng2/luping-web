@@ -11,7 +11,12 @@
     "tabCapture"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "https://api.openai.com/*",
+    "https://ark.cn-beijing.volces.com/*",
+    "https://dashscope.aliyuncs.com/*",
+    "https://*.volces.com/*",
+    "https://*.aliyuncs.com/*",
+    "https://*.openai.com/*"
   ],
   "action": {
     "default_popup": "popup.html"
