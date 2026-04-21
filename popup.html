@@ -315,7 +315,48 @@
     .error-message.show {
       display: block;
     }
-  </style>
+    
+    .warning-message {
+      background-color: #fff3cd;
+      color: #856404;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    
+    .warning-message.show {
+      display: block;
+    }
+    
+    .info-message {
+      background-color: #d1ecf1;
+      color: #0c5460;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    
+    .info-message.show {
+      display: block;
+    }
+    
+    .translation-error {
+      background-color: #fff3cd;
+      color: #856404;
+      padding: 8px;
+      border-radius: 4px;
+      margin-top: 10px;
+      font-size: 11px;
+      display: none;
+    }
+    
+    .translation-error.show {
+      display: block;
+    }
 </head>
 <body>
   <div class="container">
@@ -325,6 +366,8 @@
     </div>
     
     <div class="error-message" id="errorMessage"></div>
+    <div class="warning-message" id="warningMessage"></div>
+    <div class="info-message" id="infoMessage"></div>
     
     <div class="control-panel">
       <div class="status">
@@ -372,6 +415,7 @@
           <div class="translation-original">开始录制后，翻译内容将显示在这里...</div>
         </div>
       </div>
+      <div class="translation-error" id="translationError"></div>
     </div>
     
     <div class="download-section" id="downloadSection">

@@ -129,7 +129,37 @@ function showError(message) {
   
   setTimeout(function() {
     errorMessage.classList.remove('show');
+  }, 5000);
+}
+
+function showWarning(message) {
+  const warningMessage = document.getElementById('warningMessage');
+  warningMessage.textContent = message;
+  warningMessage.classList.add('show');
+  
+  setTimeout(function() {
+    warningMessage.classList.remove('show');
+  }, 5000);
+}
+
+function showInfo(message) {
+  const infoMessage = document.getElementById('infoMessage');
+  infoMessage.textContent = message;
+  infoMessage.classList.add('show');
+  
+  setTimeout(function() {
+    infoMessage.classList.remove('show');
   }, 3000);
+}
+
+function showTranslationError(message) {
+  const translationError = document.getElementById('translationError');
+  translationError.textContent = message;
+  translationError.classList.add('show');
+  
+  setTimeout(function() {
+    translationError.classList.remove('show');
+  }, 10000);
 }
 
 function startRecording() {
@@ -146,6 +176,8 @@ function startRecording() {
     
     const tab = tabs[0];
     recordingState.tabId = tab.id;
+    
+    showInfo('正在请求录屏权限，请在弹出的对话框中选择"允许"...');
     
     chrome.tabCapture.capture({
       audio: true,
@@ -182,6 +214,8 @@ function startRecording() {
       startTranslation();
       
       document.getElementById('translationPanel').classList.add('visible');
+      
+      showWarning('⚠️ 录制期间请勿关闭此弹窗，否则录制将停止！');
     });
   });
 }
@@ -441,20 +475,34 @@ function simulateTranslation() {
     '这是一个测试语音片段',
     '录制功能正在正常工作',
     '翻译功能可以接入多种大模型API',
-    '感谢您使用我们的产品'
+    '感谢您使用我们的产品',
+    '当前正在录制您的屏幕内容',
+    '请确保不要关闭录制窗口',
+    '系统正在实时处理您的音频内容',
+    '翻译服务正在运行中',
+    '您可以随时点击停止按钮结束录制'
   ];
   
-  const randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
+  let randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
   
-  if (randomText === lastTranscription) return;
+  let attempts = 0;
+  while (randomText === lastTranscription && attempts < 3) {
+    randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
+    attempts++;
+  }
+  
   lastTranscription = randomText;
+  
+  console.log('准备翻译文本:', randomText);
   
   translateWithAPI(randomText)
     .then(function(translatedText) {
+      console.log('翻译结果:', translatedText);
       addTranslationToPanel(randomText, translatedText);
     })
     .catch(function(error) {
       console.error('翻译失败:', error);
+      showTranslationError('翻译失败: ' + error.message + '（使用模拟翻译）');
       addTranslationToPanel(randomText, randomText);
     });
 }
@@ -466,11 +514,24 @@ function translateWithAPI(text) {
       'targetLanguage',
       'doubaoApiKey',
       'doubaoEndpoint',
+      'doubaoModel',
       'qianwenApiKey',
-      'openaiApiKey'
+      'qianwenModel',
+      'openaiApiKey',
+      'openaiModel',
+      'openaiBaseUrl'
     ], function(result) {
       const model = result.translationModel || 'doubao';
       const targetLang = result.targetLanguage || 'zh-CN';
+      
+      console.log('翻译配置:', {
+        model: model,
+        targetLang: targetLang,
+        doubaoApiKey: result.doubaoApiKey ? '已设置' : '未设置',
+        doubaoEndpoint: result.doubaoEndpoint,
+        qianwenApiKey: result.qianwenApiKey ? '已设置' : '未设置',
+        openaiApiKey: result.openaiApiKey ? '已设置' : '未设置'
+      });
       
       const langNames = {
         'zh-CN': '中文',
@@ -482,72 +543,150 @@ function translateWithAPI(text) {
       const targetLangName = langNames[targetLang] || '中文';
       const prompt = `请将以下文本翻译成${targetLangName}，只返回翻译结果，不要添加任何其他内容：\n\n${text}`;
       
-      if (model === 'doubao' && result.doubaoApiKey && result.doubaoEndpoint) {
-        fetch(result.doubaoEndpoint, {
+      if (model === 'doubao') {
+        if (!result.doubaoApiKey || !result.doubaoEndpoint) {
+          reject(new Error('豆包API配置不完整，请检查API Key和Endpoint'));
+          return;
+        }
+        
+        const endpoint = result.doubaoEndpoint;
+        const apiKey = result.doubaoApiKey;
+        const modelName = result.doubaoModel || 'doubao-pro-32k';
+        
+        console.log('调用豆包API:', { endpoint: endpoint, model: modelName });
+        
+        fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${result.doubaoApiKey}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
-            model: 'doubao-pro-32k',
+            model: modelName,
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.3
           })
         })
-        .then(function(response) { return response.json(); })
+        .then(function(response) {
+          console.log('豆包API响应状态:', response.status);
+          if (!response.ok) {
+            return response.text().then(function(text) {
+              throw new Error(`API请求失败: ${response.status} - ${text}`);
+            });
+          }
+          return response.json();
+        })
         .then(function(data) {
+          console.log('豆包API返回数据:', data);
           if (data.choices && data.choices[0] && data.choices[0].message) {
             resolve(data.choices[0].message.content.trim());
+          } else if (data.error) {
+            reject(new Error(`API错误: ${data.error.message || JSON.stringify(data.error)}`));
           } else {
-            reject(new Error('API返回格式错误'));
+            reject(new Error('API返回格式错误: ' + JSON.stringify(data)));
           }
         })
-        .catch(reject);
-      } else if (model === 'qianwen' && result.qianwenApiKey) {
+        .catch(function(error) {
+          console.error('豆包API调用失败:', error);
+          reject(error);
+        });
+      } else if (model === 'qianwen') {
+        if (!result.qianwenApiKey) {
+          reject(new Error('千问API配置不完整，请检查API Key'));
+          return;
+        }
+        
+        const apiKey = result.qianwenApiKey;
+        const modelName = result.qianwenModel || 'qwen-turbo';
+        
+        console.log('调用千问API:', { model: modelName });
+        
         fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${result.qianwenApiKey}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
-            model: 'qwen-turbo',
+            model: modelName,
             input: { messages: [{ role: 'user', content: prompt }] },
             parameters: { temperature: 0.3 }
           })
         })
-        .then(function(response) { return response.json(); })
+        .then(function(response) {
+          console.log('千问API响应状态:', response.status);
+          if (!response.ok) {
+            return response.text().then(function(text) {
+              throw new Error(`API请求失败: ${response.status} - ${text}`);
+            });
+          }
+          return response.json();
+        })
         .then(function(data) {
+          console.log('千问API返回数据:', data);
           if (data.output && data.output.text) {
             resolve(data.output.text.trim());
+          } else if (data.code) {
+            reject(new Error(`API错误: ${data.message || data.code}`));
           } else {
-            reject(new Error('API返回格式错误'));
+            reject(new Error('API返回格式错误: ' + JSON.stringify(data)));
           }
         })
-        .catch(reject);
-      } else if (model === 'openai' && result.openaiApiKey) {
-        fetch('https://api.openai.com/v1/chat/completions', {
+        .catch(function(error) {
+          console.error('千问API调用失败:', error);
+          reject(error);
+        });
+      } else if (model === 'openai') {
+        if (!result.openaiApiKey) {
+          reject(new Error('OpenAI API配置不完整，请检查API Key'));
+          return;
+        }
+        
+        const apiKey = result.openaiApiKey;
+        const modelName = result.openaiModel || 'gpt-3.5-turbo';
+        const baseUrl = result.openaiBaseUrl || 'https://api.openai.com';
+        
+        const apiUrl = baseUrl.endsWith('/') 
+          ? baseUrl + 'v1/chat/completions' 
+          : baseUrl + '/v1/chat/completions';
+        
+        console.log('调用OpenAI API:', { baseUrl: baseUrl, apiUrl: apiUrl, model: modelName });
+        
+        fetch(apiUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${result.openaiApiKey}`
+            'Authorization': `Bearer ${apiKey}`
           },
           body: JSON.stringify({
-            model: 'gpt-3.5-turbo',
+            model: modelName,
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.3
           })
         })
-        .then(function(response) { return response.json(); })
+        .then(function(response) {
+          console.log('OpenAI API响应状态:', response.status);
+          if (!response.ok) {
+            return response.text().then(function(text) {
+              throw new Error(`API请求失败: ${response.status} - ${text}`);
+            });
+          }
+          return response.json();
+        })
         .then(function(data) {
+          console.log('OpenAI API返回数据:', data);
           if (data.choices && data.choices[0] && data.choices[0].message) {
             resolve(data.choices[0].message.content.trim());
+          } else if (data.error) {
+            reject(new Error(`API错误: ${data.error.message || JSON.stringify(data.error)}`));
           } else {
-            reject(new Error('API返回格式错误'));
+            reject(new Error('API返回格式错误: ' + JSON.stringify(data)));
           }
         })
-        .catch(reject);
+        .catch(function(error) {
+          console.error('OpenAI API调用失败:', error);
+          reject(error);
+        });
       } else {
         const translations = {
           'zh-CN': text,
@@ -556,6 +695,7 @@ function translateWithAPI(text) {
           'ko-KR': '온라인 웹 녹화 시스템을 사용해 주셔서 감사합니다.'
         };
         setTimeout(function() {
+          console.log('使用模拟翻译');
           resolve(translations[targetLang] || text);
         }, 200);
       }

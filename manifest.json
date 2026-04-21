@@ -11,9 +11,7 @@
     "tabCapture"
   ],
   "host_permissions": [
-    "https://api.openai.com/*",
-    "https://ark.cn-beijing.volces.com/*",
-    "https://dashscope.aliyuncs.com/*"
+    "<all_urls>"
   ],
   "action": {
     "default_popup": "popup.html"
