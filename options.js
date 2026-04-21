@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function() {
 function initOptionsPage() {
   loadSettings();
   initTabs();
+  bindEvents();
 }
 
 function initTabs() {
@@ -15,6 +16,14 @@ function initTabs() {
       switchTab(this.dataset.tab);
     });
   });
+}
+
+function bindEvents() {
+  document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+  document.getElementById('resetSettingsBtn').addEventListener('click', resetSettings);
+  document.getElementById('testDoubaoBtn').addEventListener('click', testDoubaoApi);
+  document.getElementById('testQianwenBtn').addEventListener('click', testQianwenApi);
+  document.getElementById('testOpenaiBtn').addEventListener('click', testOpenAIApi);
 }
 
 function switchTab(tabName) {

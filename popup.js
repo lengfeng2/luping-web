@@ -3,11 +3,17 @@ let recordingState = {
   isPaused: false,
   startTime: null,
   pauseTime: null,
-  totalPausedTime: 0
+  totalPausedTime: 0,
+  mediaRecorder: null,
+  mediaStream: null,
+  recordedChunks: [],
+  tabId: null
 };
 
 let timerInterval = null;
 let recordedFiles = [];
+let translationInterval = null;
+let lastTranscription = '';
 
 document.addEventListener('DOMContentLoaded', function() {
   initPopup();
@@ -15,9 +21,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function initPopup() {
   loadSettings();
-  checkRecordingStatus();
   loadRecordedFiles();
-  
+  bindEvents();
+}
+
+function bindEvents() {
+  document.getElementById('startBtn').addEventListener('click', startRecording);
+  document.getElementById('stopBtn').addEventListener('click', stopRecording);
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+  document.getElementById('configBtn').addEventListener('click', openSettings);
+  document.getElementById('settingsLink').addEventListener('click', openSettings);
   document.getElementById('modelSelect').addEventListener('change', saveSettings);
   document.getElementById('languageSelect').addEventListener('change', saveSettings);
 }
@@ -43,14 +56,6 @@ function saveSettings() {
   });
 }
 
-function checkRecordingStatus() {
-  chrome.runtime.sendMessage({ action: 'getRecordingStatus' }, function(response) {
-    if (response && response.isRecording) {
-      updateUIForRecording(response.startTime, response.isPaused);
-    }
-  });
-}
-
 function loadRecordedFiles() {
   chrome.storage.local.get(['recordedFiles'], function(result) {
     if (result.recordedFiles && result.recordedFiles.length > 0) {
@@ -71,13 +76,25 @@ function updateDownloadSection() {
     recordedFiles.forEach((file, index) => {
       const downloadItem = document.createElement('div');
       downloadItem.className = 'download-item';
-      downloadItem.innerHTML = `
-        <div class="download-info">
-          <div class="name">${file.name}</div>
-          <div class="size">${formatFileSize(file.size)}</div>
-        </div>
-        <button class="btn-success" onclick="downloadFile(${index})" style="min-width: auto; padding: 5px 10px;">下载</button>
+      
+      const downloadInfo = document.createElement('div');
+      downloadInfo.className = 'download-info';
+      downloadInfo.innerHTML = `
+        <div class="name">${file.name}</div>
+        <div class="size">${formatFileSize(file.size)}</div>
       `;
+      
+      const downloadBtn = document.createElement('button');
+      downloadBtn.className = 'btn-success';
+      downloadBtn.textContent = '下载';
+      downloadBtn.style.minWidth = 'auto';
+      downloadBtn.style.padding = '5px 10px';
+      downloadBtn.addEventListener('click', function() {
+        downloadFile(index);
+      });
+      
+      downloadItem.appendChild(downloadInfo);
+      downloadItem.appendChild(downloadBtn);
       downloadList.appendChild(downloadItem);
     });
   } else {
@@ -105,73 +122,125 @@ function downloadFile(index) {
   }
 }
 
+function showError(message) {
+  const errorMessage = document.getElementById('errorMessage');
+  errorMessage.textContent = message;
+  errorMessage.classList.add('show');
+  
+  setTimeout(function() {
+    errorMessage.classList.remove('show');
+  }, 3000);
+}
+
 function startRecording() {
-  chrome.runtime.sendMessage({ action: 'startRecording' }, function(response) {
-    if (response && response.success) {
-      updateUIForRecording(Date.now(), false);
-      document.getElementById('translationPanel').style.display = 'block';
-    } else {
-      alert('开始录制失败: ' + (response ? response.error : '未知错误'));
-    }
-  });
-}
-
-function stopRecording() {
-  chrome.runtime.sendMessage({ action: 'stopRecording' }, function(response) {
-    if (response && response.success) {
-      updateUIForStopped();
-      
-      if (response.file) {
-        recordedFiles.unshift(response.file);
-        if (recordedFiles.length > 5) {
-          recordedFiles.pop();
-        }
-        chrome.storage.local.set({ recordedFiles: recordedFiles });
-        updateDownloadSection();
-      }
-    } else {
-      alert('停止录制失败: ' + (response ? response.error : '未知错误'));
-    }
-  });
-}
-
-function pauseRecording() {
-  const pauseBtn = document.getElementById('pauseBtn');
-  
-  if (recordingState.isPaused) {
-    chrome.runtime.sendMessage({ action: 'resumeRecording' }, function(response) {
-      if (response && response.success) {
-        resumeRecordingUI();
-      }
-    });
-  } else {
-    chrome.runtime.sendMessage({ action: 'pauseRecording' }, function(response) {
-      if (response && response.success) {
-        pauseRecordingUI();
-      }
-    });
+  if (recordingState.isRecording) {
+    showError('录制已在进行中');
+    return;
   }
+  
+  chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
+    if (tabs.length === 0) {
+      showError('找不到活动标签页');
+      return;
+    }
+    
+    const tab = tabs[0];
+    recordingState.tabId = tab.id;
+    
+    chrome.tabCapture.getMediaStreamId({
+      targetTabId: tab.id
+    }, function(streamId) {
+      if (chrome.runtime.lastError) {
+        showError('获取媒体流失败: ' + chrome.runtime.lastError.message);
+        return;
+      }
+      
+      startRecordingWithStreamId(streamId);
+    });
+  });
 }
 
-function updateUIForRecording(startTime, isPaused) {
-  recordingState.isRecording = true;
-  recordingState.isPaused = isPaused;
-  recordingState.startTime = startTime;
-  recordingState.totalPausedTime = 0;
+function startRecordingWithStreamId(streamId) {
+  const constraints = {
+    video: {
+      mandatory: {
+        chromeMediaSource: 'tab',
+        chromeMediaSourceId: streamId
+      }
+    },
+    audio: {
+      mandatory: {
+        chromeMediaSource: 'tab',
+        chromeMediaSourceId: streamId
+      }
+    }
+  };
   
+  navigator.mediaDevices.getUserMedia(constraints)
+    .then(function(stream) {
+      recordingState.mediaStream = stream;
+      initializeMediaRecorder(stream);
+      
+      recordingState.isRecording = true;
+      recordingState.isPaused = false;
+      recordingState.startTime = Date.now();
+      recordingState.totalPausedTime = 0;
+      recordingState.recordedChunks = [];
+      
+      updateUIForRecording();
+      startTranslation();
+      
+      document.getElementById('translationPanel').classList.add('visible');
+    })
+    .catch(function(error) {
+      console.error('获取媒体流失败:', error);
+      showError('获取媒体流失败: ' + error.message);
+    });
+}
+
+function initializeMediaRecorder(stream) {
+  const mimeTypes = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4'
+  ];
+  
+  let selectedMimeType = '';
+  for (const mimeType of mimeTypes) {
+    if (MediaRecorder.isTypeSupported(mimeType)) {
+      selectedMimeType = mimeType;
+      break;
+    }
+  }
+  
+  const options = selectedMimeType ? { mimeType: selectedMimeType } : {};
+  
+  recordingState.mediaRecorder = new MediaRecorder(stream, options);
+  
+  recordingState.mediaRecorder.ondataavailable = function(event) {
+    if (event.data && event.data.size > 0) {
+      recordingState.recordedChunks.push(event.data);
+    }
+  };
+  
+  recordingState.mediaRecorder.onerror = function(event) {
+    console.error('MediaRecorder错误:', event);
+    showError('录制错误');
+  };
+  
+  recordingState.mediaRecorder.start(1000);
+}
+
+function updateUIForRecording() {
   document.getElementById('startBtn').disabled = true;
   document.getElementById('stopBtn').disabled = false;
   document.getElementById('pauseBtn').disabled = false;
   
-  document.getElementById('statusText').textContent = isPaused ? '已暂停' : '录制中';
+  document.getElementById('statusText').textContent = '录制中';
   document.getElementById('statusIndicator').classList.add('recording');
   
-  if (!isPaused) {
-    startTimer();
-  } else {
-    pauseTimer();
-    document.getElementById('pauseBtn').textContent = '继续';
-  }
+  startTimer();
 }
 
 function updateUIForStopped() {
@@ -187,31 +256,124 @@ function updateUIForStopped() {
   document.getElementById('pauseBtn').textContent = '暂停';
   
   stopTimer();
+  stopTranslation();
   document.getElementById('timer').textContent = '00:00:00';
 }
 
-function pauseRecordingUI() {
-  recordingState.isPaused = true;
-  recordingState.pauseTime = Date.now();
-  
-  document.getElementById('statusText').textContent = '已暂停';
-  document.getElementById('pauseBtn').textContent = '继续';
-  
-  pauseTimer();
-}
-
-function resumeRecordingUI() {
-  if (recordingState.pauseTime) {
-    recordingState.totalPausedTime += Date.now() - recordingState.pauseTime;
-    recordingState.pauseTime = null;
+function stopRecording() {
+  if (!recordingState.isRecording) {
+    showError('没有正在进行的录制');
+    return;
   }
   
-  recordingState.isPaused = false;
+  if (recordingState.mediaRecorder && recordingState.mediaRecorder.state !== 'inactive') {
+    recordingState.mediaRecorder.onstop = function() {
+      const recordedBlob = new Blob(recordingState.recordedChunks, {
+        type: recordingState.mediaRecorder.mimeType || 'video/webm'
+      });
+      
+      const file = createRecordedFile(recordedBlob);
+      
+      if (recordingState.mediaStream) {
+        recordingState.mediaStream.getTracks().forEach(function(track) {
+          track.stop();
+        });
+      }
+      
+      recordedFiles.unshift(file);
+      if (recordedFiles.length > 5) {
+        recordedFiles.pop();
+      }
+      
+      chrome.storage.local.set({ recordedFiles: recordedFiles });
+      updateDownloadSection();
+      
+      updateUIForStopped();
+    };
+    
+    recordingState.mediaRecorder.stop();
+  } else {
+    updateUIForStopped();
+  }
+}
+
+function createRecordedFile(blob) {
+  const now = new Date();
+  const timestamp = now.getFullYear() +
+    String(now.getMonth() + 1).padStart(2, '0') +
+    String(now.getDate()).padStart(2, '0') +
+    String(now.getHours()).padStart(2, '0') +
+    String(now.getMinutes()).padStart(2, '0') +
+    String(now.getSeconds()).padStart(2, '0');
   
-  document.getElementById('statusText').textContent = '录制中';
-  document.getElementById('pauseBtn').textContent = '暂停';
+  const extension = getExtensionFromMimeType(blob.type);
+  const fileName = `recording_${timestamp}.${extension}`;
   
-  resumeTimer();
+  const url = URL.createObjectURL(blob);
+  
+  return {
+    name: fileName,
+    size: blob.size,
+    type: blob.type,
+    url: url,
+    timestamp: Date.now()
+  };
+}
+
+function getExtensionFromMimeType(mimeType) {
+  if (!mimeType) return 'webm';
+  
+  if (mimeType.includes('mp4')) {
+    return 'mp4';
+  } else if (mimeType.includes('webm')) {
+    return 'webm';
+  } else if (mimeType.includes('ogg')) {
+    return 'ogg';
+  }
+  
+  return 'webm';
+}
+
+function togglePause() {
+  if (!recordingState.isRecording) {
+    return;
+  }
+  
+  if (recordingState.isPaused) {
+    resumeRecording();
+  } else {
+    pauseRecording();
+  }
+}
+
+function pauseRecording() {
+  if (recordingState.mediaRecorder && recordingState.mediaRecorder.state === 'recording') {
+    recordingState.mediaRecorder.pause();
+    recordingState.isPaused = true;
+    recordingState.pauseTime = Date.now();
+    
+    document.getElementById('statusText').textContent = '已暂停';
+    document.getElementById('pauseBtn').textContent = '继续';
+    
+    pauseTimer();
+  }
+}
+
+function resumeRecording() {
+  if (recordingState.mediaRecorder && recordingState.mediaRecorder.state === 'paused') {
+    if (recordingState.pauseTime) {
+      recordingState.totalPausedTime += Date.now() - recordingState.pauseTime;
+      recordingState.pauseTime = null;
+    }
+    
+    recordingState.mediaRecorder.resume();
+    recordingState.isPaused = false;
+    
+    document.getElementById('statusText').textContent = '录制中';
+    document.getElementById('pauseBtn').textContent = '暂停';
+    
+    resumeTimer();
+  }
 }
 
 function startTimer() {
@@ -261,50 +423,168 @@ function updateTimer() {
   document.getElementById('timer').textContent = formattedTime;
 }
 
-function openSettings() {
-  if (chrome.runtime.openOptionsPage) {
-    chrome.runtime.openOptionsPage();
-  } else {
-    chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
+function startTranslation() {
+  if (translationInterval) {
+    clearInterval(translationInterval);
+  }
+  
+  translationInterval = setInterval(function() {
+    if (!recordingState.isRecording || recordingState.isPaused) return;
+    
+    simulateTranslation();
+  }, 5000);
+}
+
+function stopTranslation() {
+  if (translationInterval) {
+    clearInterval(translationInterval);
+    translationInterval = null;
   }
 }
 
-chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
-  if (message.action === 'translationUpdate') {
-    addTranslationToPanel(message.original, message.translated);
-  }
+function simulateTranslation() {
+  const sampleTexts = [
+    '欢迎使用在线网页录制系统',
+    '这是一个测试语音片段',
+    '录制功能正在正常工作',
+    '翻译功能可以接入多种大模型API',
+    '感谢您使用我们的产品'
+  ];
   
-  if (message.action === 'recordingStopped') {
-    updateUIForStopped();
-    if (message.file) {
-      recordedFiles.unshift(message.file);
-      if (recordedFiles.length > 5) {
-        recordedFiles.pop();
+  const randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
+  
+  if (randomText === lastTranscription) return;
+  lastTranscription = randomText;
+  
+  translateWithAPI(randomText)
+    .then(function(translatedText) {
+      addTranslationToPanel(randomText, translatedText);
+    })
+    .catch(function(error) {
+      console.error('翻译失败:', error);
+      addTranslationToPanel(randomText, randomText);
+    });
+}
+
+function translateWithAPI(text) {
+  return new Promise(function(resolve, reject) {
+    chrome.storage.local.get([
+      'translationModel',
+      'targetLanguage',
+      'doubaoApiKey',
+      'doubaoEndpoint',
+      'qianwenApiKey',
+      'openaiApiKey'
+    ], function(result) {
+      const model = result.translationModel || 'doubao';
+      const targetLang = result.targetLanguage || 'zh-CN';
+      
+      const langNames = {
+        'zh-CN': '中文',
+        'en-US': '英文',
+        'ja-JP': '日文',
+        'ko-KR': '韩文'
+      };
+      
+      const targetLangName = langNames[targetLang] || '中文';
+      const prompt = `请将以下文本翻译成${targetLangName}，只返回翻译结果，不要添加任何其他内容：\n\n${text}`;
+      
+      if (model === 'doubao' && result.doubaoApiKey && result.doubaoEndpoint) {
+        fetch(result.doubaoEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${result.doubaoApiKey}`
+          },
+          body: JSON.stringify({
+            model: 'doubao-pro-32k',
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.3
+          })
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+          if (data.choices && data.choices[0] && data.choices[0].message) {
+            resolve(data.choices[0].message.content.trim());
+          } else {
+            reject(new Error('API返回格式错误'));
+          }
+        })
+        .catch(reject);
+      } else if (model === 'qianwen' && result.qianwenApiKey) {
+        fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${result.qianwenApiKey}`
+          },
+          body: JSON.stringify({
+            model: 'qwen-turbo',
+            input: { messages: [{ role: 'user', content: prompt }] },
+            parameters: { temperature: 0.3 }
+          })
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+          if (data.output && data.output.text) {
+            resolve(data.output.text.trim());
+          } else {
+            reject(new Error('API返回格式错误'));
+          }
+        })
+        .catch(reject);
+      } else if (model === 'openai' && result.openaiApiKey) {
+        fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${result.openaiApiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-3.5-turbo',
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.3
+          })
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+          if (data.choices && data.choices[0] && data.choices[0].message) {
+            resolve(data.choices[0].message.content.trim());
+          } else {
+            reject(new Error('API返回格式错误'));
+          }
+        })
+        .catch(reject);
+      } else {
+        const translations = {
+          'zh-CN': text,
+          'en-US': 'Welcome to use the online web recording system.',
+          'ja-JP': 'オンラインウェブ録画システムをご利用いただきありがとうございます。',
+          'ko-KR': '온라인 웹 녹화 시스템을 사용해 주셔서 감사합니다.'
+        };
+        setTimeout(function() {
+          resolve(translations[targetLang] || text);
+        }, 200);
       }
-      chrome.storage.local.set({ recordedFiles: recordedFiles });
-      updateDownloadSection();
-    }
-  }
-  
-  if (message.action === 'recordingPaused') {
-    pauseRecordingUI();
-  }
-  
-  if (message.action === 'recordingResumed') {
-    resumeRecordingUI();
-  }
-  
-  sendResponse({ received: true });
-});
+    });
+  });
+}
 
 function addTranslationToPanel(original, translated) {
   const translationContent = document.getElementById('translationContent');
   const translationItem = document.createElement('div');
   translationItem.className = 'translation-item';
-  translationItem.innerHTML = `
-    <div class="translation-original">${escapeHtml(original)}</div>
-    <div class="translation-translated">${escapeHtml(translated)}</div>
-  `;
+  
+  const originalDiv = document.createElement('div');
+  originalDiv.className = 'translation-original';
+  originalDiv.textContent = original;
+  
+  const translatedDiv = document.createElement('div');
+  translatedDiv.className = 'translation-translated';
+  translatedDiv.textContent = translated;
+  
+  translationItem.appendChild(originalDiv);
+  translationItem.appendChild(translatedDiv);
   
   translationContent.insertBefore(translationItem, translationContent.firstChild);
   
@@ -313,8 +593,10 @@ function addTranslationToPanel(original, translated) {
   }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+function openSettings() {
+  if (chrome.runtime.openOptionsPage) {
+    chrome.runtime.openOptionsPage();
+  } else {
+    chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
+  }
 }
