@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>在线网页录制系统</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      width: 320px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #333;
+    }
+    
+    .container {
+      padding: 20px;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 5px;
+    }
+    
+    .header p {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    
+    .control-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    
+    .status-text {
+      font-size: 14px;
+      font-weight: 500;
+    }
+    
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: #e74c3c;
+    }
+    
+    .status-indicator.recording {
+      background-color: #27ae60;
+      animation: pulse 1.5s infinite;
+    }
+    
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    
+    button {
+      flex: 1;
+      min-width: 80px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-primary:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    
+    .btn-secondary {
+      background-color: #f8f9fa;
+      color: #333;
+      border: 1px solid #dee2e6;
+    }
+    
+    .btn-secondary:hover {
+      background-color: #e9ecef;
+    }
+    
+    .btn-danger {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+      color: white;
+    }
+    
+    .btn-danger:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(255, 107, 107, 0.3);
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #51cf66 0%, #40c057 100%);
+      color: white;
+    }
+    
+    .btn-success:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(81, 207, 102, 0.3);
+    }
+    
+    .settings-section {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .settings-section h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    
+    .setting-item {
+      margin-bottom: 12px;
+    }
+    
+    .setting-item label {
+      display: block;
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+    
+    .setting-item select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: #fff;
+      cursor: pointer;
+    }
+    
+    .timer {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 600;
+      color: #667eea;
+      margin-bottom: 15px;
+      font-family: 'Courier New', monospace;
+    }
+    
+    .translation-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      max-height: 150px;
+      overflow-y: auto;
+      display: none;
+    }
+    
+    .translation-panel.visible {
+      display: block;
+    }
+    
+    .translation-panel h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    
+    .translation-content {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #666;
+    }
+    
+    .translation-item {
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .translation-item:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    
+    .translation-original {
+      color: #333;
+      font-weight: 500;
+    }
+    
+    .translation-translated {
+      color: #667eea;
+      margin-top: 4px;
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 15px;
+    }
+    
+    .footer a {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.8);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    
+    .footer a:hover {
+      color: white;
+      text-decoration: underline;
+    }
+    
+    .download-section {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      display: none;
+    }
+    
+    .download-section.show {
+      display: block;
+    }
+    
+    .download-section h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    
+    .download-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      background-color: #f8f9fa;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    
+    .download-item:last-child {
+      margin-bottom: 0;
+    }
+    
+    .download-info {
+      font-size: 12px;
+      color: #666;
+    }
+    
+    .download-info .name {
+      font-weight: 500;
+      color: #333;
+      margin-bottom: 2px;
+    }
+    
+    .download-info .size {
+      color: #999;
+    }
+    
+    .error-message {
+      background-color: #f8d7da;
+      color: #721c24;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    
+    .error-message.show {
+      display: block;
+    }
+    
+    .warning-message {
+      background-color: #fff3cd;
+      color: #856404;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    
+    .warning-message.show {
+      display: block;
+    }
+    
+    .info-message {
+      background-color: #d1ecf1;
+      color: #0c5460;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    
+    .info-message.show {
+      display: block;
+    }
+    
+    .translation-error {
+      background-color: #fff3cd;
+      color: #856404;
+      padding: 8px;
+      border-radius: 4px;
+      margin-top: 10px;
+      font-size: 11px;
+      display: none;
+    }
+    
+    .translation-error.show {
+      display: block;
+    }
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>在线网页录制系统</h1>
+      <p>录制视频、系统声音，实时翻译</p>
+    </div>
+    
+    <div class="error-message" id="errorMessage"></div>
+    <div class="warning-message" id="warningMessage"></div>
+    <div class="info-message" id="infoMessage"></div>
+    
+    <div class="control-panel">
+      <div class="status">
+        <span class="status-text" id="statusText">准备就绪</span>
+        <div class="status-indicator" id="statusIndicator"></div>
+      </div>
+      
+      <div class="timer" id="timer">00:00:00</div>
+      
+      <div class="buttons">
+        <button class="btn-primary" id="startBtn">开始录制</button>
+        <button class="btn-danger" id="stopBtn" disabled>停止录制</button>
+        <button class="btn-secondary" id="pauseBtn" disabled>暂停</button>
+      </div>
+    </div>
+    
+    <div class="settings-section">
+      <h3>翻译设置</h3>
+      <div class="setting-item">
+        <label for="modelSelect">选择翻译模型</label>
+        <select id="modelSelect">
+          <option value="doubao">豆包（火山引擎）</option>
+          <option value="qianwen">千问（阿里云）</option>
+          <option value="openai">OpenAI</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label for="languageSelect">目标语言</label>
+        <select id="languageSelect">
+          <option value="zh-CN">中文</option>
+          <option value="en-US">英文</option>
+          <option value="ja-JP">日文</option>
+          <option value="ko-KR">韩文</option>
+        </select>
+      </div>
+      <div class="buttons" style="margin-top: 10px;">
+        <button class="btn-secondary" id="configBtn">API配置</button>
+      </div>
+    </div>
+    
+    <div class="translation-panel" id="translationPanel">
+      <h3>实时翻译</h3>
+      <div class="translation-content" id="translationContent">
+        <div class="translation-item">
+          <div class="translation-original">开始录制后，翻译内容将显示在这里...</div>
+        </div>
+      </div>
+      <div class="translation-error" id="translationError"></div>
+    </div>
+    
+    <div class="download-section" id="downloadSection">
+      <h3>已录制文件</h3>
+      <div id="downloadList">
+      </div>
+    </div>
+    
+    <div class="footer">
+      <a id="settingsLink">设置</a>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
