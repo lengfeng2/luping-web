@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>在线网页录制系统 - 设置</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background-color: #f8f9fa;
+      color: #333;
+      line-height: 1.6;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 20px 0;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
+    }
+    
+    .section {
+      background: white;
+      border-radius: 12px;
+      padding: 25px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+    
+    .section h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #333;
+      border-bottom: 2px solid #f0f0f0;
+      padding-bottom: 10px;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: #555;
+    }
+    
+    .form-group input[type="text"],
+    .form-group input[type="password"],
+    .form-group select {
+      width: 100%;
+      padding: 12px 15px;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .form-group input[type="text"]:focus,
+    .form-group input[type="password"]:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .form-group .help-text {
+      font-size: 12px;
+      color: #999;
+      margin-top: 5px;
+    }
+    
+    .model-section {
+      margin-bottom: 30px;
+      padding: 20px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+      border-left: 4px solid #667eea;
+    }
+    
+    .model-section:last-child {
+      margin-bottom: 0;
+    }
+    
+    .model-section h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .model-section h3::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background-color: #667eea;
+      border-radius: 50%;
+    }
+    
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    
+    button {
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-secondary {
+      background-color: #f8f9fa;
+      color: #333;
+      border: 1px solid #dee2e6;
+    }
+    
+    .btn-secondary:hover {
+      background-color: #e9ecef;
+    }
+    
+    .success-message {
+      background-color: #d4edda;
+      color: #155724;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border: 1px solid #c3e6cb;
+      display: none;
+    }
+    
+    .success-message.show {
+      display: block;
+    }
+    
+    .error-message {
+      background-color: #f8d7da;
+      color: #721c24;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border: 1px solid #f5c6cb;
+      display: none;
+    }
+    
+    .error-message.show {
+      display: block;
+    }
+    
+    .test-result {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+    }
+    
+    .test-result.success {
+      display: block;
+      background-color: #d4edda;
+      color: #155724;
+    }
+    
+    .test-result.error {
+      display: block;
+      background-color: #f8d7da;
+      color: #721c24;
+    }
+    
+    .tabs {
+      display: flex;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #dee2e6;
+    }
+    
+    .tab {
+      padding: 12px 20px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: #666;
+      border-bottom: 2px solid transparent;
+      transition: all 0.3s ease;
+    }
+    
+    .tab:hover {
+      color: #667eea;
+    }
+    
+    .tab.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+    
+    .tab-content {
+      display: none;
+    }
+    
+    .tab-content.active {
+      display: block;
+    }
+    
+    .info-box {
+      background-color: #e7f3ff;
+      border-left: 4px solid #2196f3;
+      padding: 15px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #1976d2;
+    }
+    
+    .info-box strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>在线网页录制系统</h1>
+      <p>配置大模型API以启用实时翻译功能</p>
+    </div>
+    
+    <div class="success-message" id="successMessage">
+      配置已保存成功！
+    </div>
+    
+    <div class="error-message" id="errorMessage">
+      保存失败，请重试。
+    </div>
+    
+    <div class="section">
+      <h2>翻译设置</h2>
+      
+      <div class="form-group">
+        <label for="defaultModel">默认翻译模型</label>
+        <select id="defaultModel">
+          <option value="doubao">豆包（火山引擎）</option>
+          <option value="qianwen">千问（阿里云）</option>
+          <option value="openai">OpenAI</option>
+        </select>
+        <div class="help-text">选择默认使用的翻译模型</div>
+      </div>
+      
+      <div class="form-group">
+        <label for="defaultLanguage">默认目标语言</label>
+        <select id="defaultLanguage">
+          <option value="zh-CN">中文</option>
+          <option value="en-US">英文</option>
+          <option value="ja-JP">日文</option>
+          <option value="ko-KR">韩文</option>
+        </select>
+        <div class="help-text">选择默认翻译目标语言</div>
+      </div>
+    </div>
+    
+    <div class="section">
+      <h2>API配置</h2>
+      
+      <div class="info-box">
+        <strong>API密钥安全提示：</strong>
+        您的API密钥将安全地存储在浏览器本地，不会发送到任何第三方服务器（除了您配置的API提供商）。
+      </div>
+      
+      <div class="tabs">
+        <div class="tab active" data-tab="doubao">豆包（火山引擎）</div>
+        <div class="tab" data-tab="qianwen">千问（阿里云）</div>
+        <div class="tab" data-tab="openai">OpenAI</div>
+      </div>
+      
+      <div class="tab-content active" id="doubao-tab">
+        <div class="model-section">
+          <h3>豆包 API 配置</h3>
+          
+          <div class="form-group">
+            <label for="doubaoApiKey">API Key（API密钥）</label>
+            <input type="password" id="doubaoApiKey" placeholder="请输入您的豆包API密钥">
+            <div class="help-text">从火山引擎控制台获取API密钥</div>
+          </div>
+          
+          <div class="form-group">
+            <label for="doubaoEndpoint">Endpoint（API端点）</label>
+            <input type="text" id="doubaoEndpoint" placeholder="例如：https://ark.cn-beijing.volces.com/api/v3/chat/completions">
+            <div class="help-text">豆包API的完整端点URL，从火山引擎控制台获取</div>
+          </div>
+          
+          <div class="form-group">
+            <label for="doubaoModel">模型名称</label>
+            <select id="doubaoModel">
+              <option value="doubao-pro-32k">豆包 Pro 32K</option>
+              <option value="doubao-lite-32k">豆包 Lite 32K</option>
+              <option value="doubao-pro-128k">豆包 Pro 128K</option>
+            </select>
+            <div class="help-text">选择要使用的豆包模型</div>
+          </div>
+          
+          <div class="button-group">
+            <button class="btn-secondary" id="testDoubaoBtn">测试连接</button>
+          </div>
+          <div class="test-result" id="doubaoTestResult"></div>
+        </div>
+      </div>
+      
+      <div class="tab-content" id="qianwen-tab">
+        <div class="model-section">
+          <h3>千问 API 配置</h3>
+          
+          <div class="form-group">
+            <label for="qianwenApiKey">API Key（API密钥）</label>
+            <input type="password" id="qianwenApiKey" placeholder="请输入您的千问API密钥">
+            <div class="help-text">从阿里云DashScope控制台获取API密钥</div>
+          </div>
+          
+          <div class="form-group">
+            <label for="qianwenModel">模型名称</label>
+            <select id="qianwenModel">
+              <option value="qwen-turbo">qwen-turbo（推荐）</option>
+              <option value="qwen-plus">qwen-plus</option>
+              <option value="qwen-max">qwen-max</option>
+              <option value="qwen-max-longcontext">qwen-max-longcontext</option>
+            </select>
+            <div class="help-text">选择要使用的千问模型</div>
+          </div>
+          
+          <div class="button-group">
+            <button class="btn-secondary" id="testQianwenBtn">测试连接</button>
+          </div>
+          <div class="test-result" id="qianwenTestResult"></div>
+        </div>
+      </div>
+      
+      <div class="tab-content" id="openai-tab">
+        <div class="model-section">
+          <h3>OpenAI API 配置</h3>
+          
+          <div class="form-group">
+            <label for="openaiApiKey">API Key（API密钥）</label>
+            <input type="password" id="openaiApiKey" placeholder="请输入您的OpenAI API密钥">
+            <div class="help-text">从OpenAI平台获取API密钥</div>
+          </div>
+          
+          <div class="form-group">
+            <label for="openaiModel">模型名称</label>
+            <select id="openaiModel">
+              <option value="gpt-3.5-turbo">gpt-3.5-turbo（推荐）</option>
+              <option value="gpt-4">gpt-4</option>
+              <option value="gpt-4-turbo">gpt-4-turbo</option>
+              <option value="gpt-4o">gpt-4o</option>
+            </select>
+            <div class="help-text">选择要使用的OpenAI模型</div>
+          </div>
+          
+          <div class="form-group">
+            <label for="openaiBaseUrl">自定义API端点（可选）</label>
+            <input type="text" id="openaiBaseUrl" placeholder="留空使用默认端点 https://api.openai.com">
+            <div class="help-text">如果使用第三方OpenAI兼容API，可以在此自定义端点</div>
+          </div>
+          
+          <div class="button-group">
+            <button class="btn-secondary" id="testOpenaiBtn">测试连接</button>
+          </div>
+          <div class="test-result" id="openaiTestResult"></div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="section">
+      <div class="button-group">
+        <button class="btn-primary" id="saveSettingsBtn">保存设置</button>
+        <button class="btn-secondary" id="resetSettingsBtn">重置为默认</button>
+      </div>
+    </div>
+  </div>
+  
+  <script src="options.js"></script>
+</body>
+</html>

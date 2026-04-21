@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "在线网页录制系统",
+  "version": "1.0.0",
+  "description": "Chrome扩展插件，支持录制当前浏览器视频和系统声音，并提供实时翻译功能",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "downloads",
+    "tabCapture"
+  ],
+  "host_permissions": [
+    "https://api.openai.com/*",
+    "https://ark.cn-beijing.volces.com/*",
+    "https://dashscope.aliyuncs.com/*",
+    "https://*.volces.com/*",
+    "https://*.aliyuncs.com/*",
+    "https://*.openai.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html"
+}
